@@ -23,7 +23,7 @@ The table suffix gives the task. The lh panel contains LongHealth, lh_type varie
 * Eqhalf and eqmax match total perturbation in each layer on the four calibration prefixes. For each mask g sum the per-head calibration mean TV between normalized H4 and softmax over its selected heads in that layer to obtain T_g. Its H4 fraction is r times min(T_hard,T_reverse) divided by T_g, or zero when T_g is zero. Use r of 0.5 for eqhalf and 1 for eqmax. Equality refers to calibration totals. The realized TV on a held prompt may differ.
 * In study 10 retain split 2 and duplicate 0 and compare hard eqhalf with SM and reverse eqhalf, then hard eqmax with SM and reverse eqmax. These four contrasts across five models and two stages form 40 comparisons per endpoint. Analyze accuracy and NLL in separate simultaneous families. Keep each study's SM baseline separate even when the treatment name is repeated.
 * Heads codes are 0 = sm, 1 = all, 2 = easy, 3 = hard, 4 = layer_hard, 5 = rand0, 6 = rand1, 7 = rand2, 8 = rand3, 9 = rand4, 10 = pos_easy, 11 = pos_hard, 12 = easy5, 13 = easy10, 14 = easy40, 15 = layer_neg, 16 = layer_pos, 17 = layer_entropy, 18 = layer_near, 19 = layer_far, 20 = layer_peak, 21 = layer_auc, 22 = small_neg, 23 = large_neg, 24 = near, 25 = far, 26 = bin0, 27 = bin1, 28 = bin2, 29 = bin3, 30 = bin4, 31 = within0, 32 = within1, 33 = within2, 34 = within3, 35 = within4, 36 = reverse, 37 = hr0, 38 = hr1, 39 = hr2, 40 = hr3, 41 = hr4. Easy and hard are the top and bottom fifth by raw 16th-order similarity on calibration prefixes. Other groups include random controls, alternative rankings, different budgets and fifths.
-* Kernel codes are 0 = sm, 1 = cut, 2 = h0, 3 = h2, 4 = h4, 5 = h6, 6 = h8, 7 = t80, 8 = smooth, 9 = sig, 10 = hill, 11 = plus2, 12 = minus2, 13 = plus4, 14 = minus4, 15 = h0mid, 16 = h2mid, 17 = midcut, 18 = mix25, 19 = mix50, 20 = mix75, 21 = eqhalf, 22 = eqmax. H followed by p denotes the renormalized positive part of exp minus its degree-p Taylor polynomial at zero. Cut keeps exact exponentials above zero. T80 uses temperature 0.8. Plus and minus shift logits before H4. The remaining controls change the gate shape or threshold.
+* Kernel codes are 0 = sm, 1 = cut, 2 = h0, 3 = h2, 4 = h4, 5 = h6, 6 = h8, 7 = t80, 8 = smooth, 9 = sig, 10 = hill, 11 = plus2, 12 = minus2, 13 = plus4, 14 = minus4, 15 = h0mid, 16 = h2mid, 17 = midcut, 18 = mix25, 19 = mix50, 20 = mix75, 21 = eqhalf, 22 = eqmax. H followed by p denotes the renormalized positive part of exp minus its degree-p Taylor polynomial at zero. Cut keeps exact exponentials above zero. When the selected rule leaves no positive score, cut and H kernels fall back to uniform attention over valid keys. T80 uses temperature 0.8. Plus and minus shift logits before H4. The remaining controls change the gate shape or threshold.
 * Bucket records the nominal design length, not the exact number of tokens. Duplicate marks repeated alternatives, retained indicates evidence retention when checked, hard is a source difficulty flag, and hops is the controlled synthetic depth. Changed indicates any change in selected option from the same study's SM. Only binary indicators, aggregate scores and treatment codes are released.
 
 ### Head and evidence diagnostics
@@ -172,6 +172,56 @@ Each candidate is assessed separately, without the option list or a multiple-cho
 
 Letter fields are populated only where the original, unrotated full intervention and its SM baseline both cover the same analysis subset under one reading study. Letter_study uses the reading source codes 0 = long and 3 = replica. Letter_sm is the matching baseline within that source, not a new observation. Letter scoring breaks ties by display order. Missing comparisons are blank. Never substitute a question-only intervention. Compare conditions within question and resample target patients or source articles as whole clusters.
 
+### Query-only readout decomposition
+
+query_factor has the same column order and item and cluster pseudonyms as readout_factor.
+The document uses ordinary softmax. Each edit applies only to the question suffix.
+Study 1 is current LongHealth at 24K, study 2 is native QuALITY. Readout 0 uses
+bare letters and readout 1 combines bare and spaced tokens. Mode codes in this
+table are 0 SM, 1 easy H4, 2 hard H4, 3 reverse H4, 4 hard cut, 5 hard H0,
+6 hard H2, 7 hard H6, 8 hard H8 and 9 hard T80. Reverse takes the most similar
+heads in each layer using the number of global hard heads selected in that layer.
+Match treatments by name across tables because numeric modes differ after 2.
+
+Each model contributes 391 LongHealth and 1,528 QuALITY items for each of 20
+mode and readout pairs. The rotation panel already excludes position-referencing
+questions. For held, distinct-option comparisons select cal = 0 and duplicate = 0.
+This leaves 307 questions from 16 patients and 1,528 questions from 85 articles.
+Turn means weigh all cyclic rotations equally. Contributions sum to the change in
+the corresponding turn mean from the matching SM readout. Cluster at the target
+patient or source article. Never pool both readouts as independent items.
+
+### Query-only candidate scoring
+
+query_candidate uses the same item and cluster pseudonyms and study codes as
+query_factor. Study 1 is current LongHealth at 24K and study 2 is native QuALITY.
+Modes 0 through 4 are SM, easy H4, hard H4, hard cut and hard T80. Their codes
+in query_factor are 0, 1, 2, 4 and 9 respectively. Match by model, study,
+cluster, item and the corresponding treatment. Each candidate row is shared
+across comparisons with both letter readouts.
+
+The document cache always uses SM. The suffix intervention covers the question,
+each candidate and the verification prompt. Each candidate is scored separately
+without an option list. This also changes the prompt and decision rule relative
+to letter scoring. Cal is 1 for LongHealth calibration patients. Each condition
+has 384 LongHealth questions before excluding calibration and 307 after, across
+16 held patients. QuALITY has 1,528 questions across 85 articles. The original
+length bucket is retained. Hard is the native question difficulty, blank for
+LongHealth. Ambiguous choice boundaries, duplicate alternatives, references to
+option positions and overlength candidates are excluded. Resample whole patients
+or articles and retain pairing within item.
+
+Mean and sum score the candidate's mean and total conditional token log probability.
+Judge scores the log odds of Yes against No after the candidate. Noc drops the
+whole document prefix and keeps the same suffix policy. The runner omits noc_sum
+metrics, represented by three blank fields. Lift, lift_sum and lift_judge rank
+candidate-level changes from the no-document scores. Gain is the accepted
+candidate's mean log probability difference in nats per token. Hit gives uniform
+fractional credit on exact top ties. NLL uses a softmax over the candidate scores
+in nats and margin is the accepted score minus the best alternative. Scales vary
+by scoring rule. No letters, candidate texts, source identifiers or individual
+candidate scores are released.
+
 ### File inventory
 
 All files use the schema for their table. Compressed bytes are covered by the accompanying SHA-256 manifest. Counts below include repeated experimental conditions.
@@ -195,6 +245,8 @@ All files use the schema for their table. Compressed bytes are covered by the ac
 |nolabel|70,875|0.6B, 1.7B, 4B, 8B, 14B|
 |prompt_cross|115,200|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
 |qnative_probe|10,717|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
+|query_candidate|38,240|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
+|query_factor|153,520|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
 |reading_depth|280,800|0.6B, 1.7B, 4B, 8B, 14B|
 |reading_key|129,600|0.6B, 1.7B, 4B, 8B, 14B, 1.7B-Base|
 |reading_lbv2|37,855|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
