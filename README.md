@@ -2,11 +2,11 @@
 
 These tables contain de-identified per-item numerical outcomes and aggregate attention diagnostics from evaluation experiments. They contain no example text, source IDs, answer keys, choice selections, generated text, model weights, checkpoints or access material. Files are UTF-8 CSV compressed with gzip. Each study uses its own eligible population. The tables are intended for paired analyses. The head_profile and geometry_probe tables average many rows and cannot be counted as independent questions. Never count a repeat in another study, budget, turn, head, readout, model or kernel as a new question.
 
-Use the same opaque item and cluster within a task to join observations across settings. The experiment host generated keyed 80-bit pseudonyms with a private study key. No source-to-pseudonym mapping is published. Opaque cluster codes allow paired cluster resampling. Blank entries are unavailable or inapplicable. Hits are 0 or 1, NLL is choice-conditioned negative log probability in nats, and margin is best correct logit less best incorrect logit. A positive margin favors correctness. Each model string gives the Qwen3 size and optional Base suffix. No claim of official leaderboard comparability is intended.
+Link item and cluster only within each documented study scope. Benchmark example aliases are keyed 80-bit pseudonyms. No private correspondence table is published. The synthetic registry studies instead use deterministic 80-bit codes from the generator, with no links to benchmark examples. Use cluster codes for paired cluster resampling. Blank entries are unavailable or inapplicable. Binary hits take values 0 or 1. Losses are in nats. In the basic multiple-choice tables NLL conditions on the choices and margin is the best correct logit less the best incorrect logit. Other tables document their own denominators, including per-token losses, a full vocabulary, or the registry value set. A positive margin favors correctness. Each model string gives the Qwen3 size and optional Base suffix. No claim of official leaderboard comparability is intended.
 
 ### Checking this archive
 
-Download the source ZIP of the desired commit from GitHub, extract it, and open the folder that contains the manifest. No GitHub credentials are needed for a public snapshot. Run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. To pin a release independently, compare the SHA-256 digest of SHA256SUMS itself to the value reported alongside that commit. Read the compressed tables directly with a gzip-aware CSV reader. Treat item and cluster as strings even when all characters happen to be digits.
+Work in the root of the exact commit on a system authorized to store the tables, or verify the archive as a stream with the companion checker. No GitHub credentials are needed for a public snapshot. Run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. To pin a release independently, compare the SHA-256 digest of SHA256SUMS itself to the value reported alongside that commit. Read the compressed tables directly with a gzip-aware CSV reader. Treat item and cluster as strings even when all characters happen to be digits.
 
 These are repeated observations on public benchmarks. Pseudonyms permit linkage across settings. Numerical covariates may also permit linkage to the public benchmarks. The archive contains no clinical narratives. These evaluation results provide no basis for patient care.
 
@@ -222,6 +222,579 @@ in nats and margin is the accepted score minus the best alternative. Scales vary
 by scoring rule. No letters, candidate texts, source identifiers or individual
 candidate scores are released.
 
+### Hard-head transfer and high-order pilot
+
+The two files share the following codebook. Task 0 is LongHealth, 1 is native
+QuALITY and 2 is native LongBench v2. Split 0 means external, 1 calibration
+and 2 held out. Bucket gives the requested prefix budget on LongHealth or the
+upper bound on total token count for each native prompt. Stage 0 means SM, 1
+means suffix-only editing and 2 means editing the document and suffix. Heads
+0 indicates SM, 2 the easiest fifth and 3 the hardest fifth of heads under
+the frozen LongHealth calibration. Within these two supplements only, kernel
+codes 0 through 9 mean SM, cutoff, H0, H2, H4, H6, H8, temperature 0.8, H12 and
+H16. Codes 8 and 9 differ from the original reading tables.
+
+Readout 0 uses bare letter logits. Readout 1 combines bare and leading-space
+letter logits using logaddexp before restricting to the allowed choices. Each
+pair of readouts shares one forward pass. Duplicate flags repeated alternatives.
+Hard denotes the source-defined item difficulty and is blank for LongHealth.
+Hit is correctness, NLL is in nats and margin is the best accepted logit minus
+the strongest incorrect logit. Changed records a letter switch from the new SM
+for the same question, length, model and readout. This flag does not compare
+readouts. The SM row serves both intervention stages and all head selections.
+
+The hard_native table has 246,600 rows. Each of five post-trained models covers
+1,531 QuALITY questions in 85 articles and 113 LongBench v2 questions in 112
+documents, scored under 15 conditions with two readouts. These native subsets
+retain all eligible questions without filtering for rotation suitability.
+
+The order_pilot table has 35,200 rows. Each of 8B and 14B covers both 12,288
+and 30,000 budgets and 400 LongHealth questions under 11 conditions with two
+readouts. Restrict to split 2 and duplicate 0 for 314 questions from 16 held
+patients per cell. These suffix-only observations do not estimate full editing.
+
+Cluster and item pseudonyms match the corresponding original reading tables.
+Compare a new edit to its own new SM on paired items. Check bare replay by
+joining the old records on model, cluster, item, bucket, stage, heads and kernel
+for matching conditions through code 7. Keep old study IDs separate. Use the
+same patient or document resampling indices across all paired conditions.
+
+### math500_live
+
+Native greedy SM generation uses the same question and chat template as
+math500_generate. Item shares its keyed pseudonym with math500_probe and
+math500_generate. The stratified pilot samples equal numbers per original
+difficulty level where available. These are conditional sample means.
+
+Step counts generated tokens consumed after the template. Step 0 is the common
+prompt baseline, present once per query type under arm 0. Later steps include
+only items with an opening marker in the template or consumed prefix and no
+closing marker or EOS yet. End records the eventual first stopping event up to
+this run's cap (0 cap, 1 closing marker, 2 EOS). Opened records whether an
+opening marker was ever observed by the stop. End and opened repeat across rows.
+They do not define auxiliary tasks or answer accuracy.
+
+Arm 0 replays the generated tokens, 1 replaces them with equal-length neutral
+prose and 2 permutes the observed prefix, preserving its final token. Both
+controls retain opening markers and their immediate single-token newline where
+present. The prose is drawn from repeated, independently permuted blocks.
+Natural queries (nl = 0) use the last consumed position. Common queries (nl = 1)
+append a single newline to each condition. Probes use causal BF16 replay under
+SM and average all layer-head rows equally. Sim16 is one minus total variation
+from SM for the degree-16 Taylor distribution. Psim16 retains exact nonpositive
+exponentials. Neg is minus the minimum raw score, negmass the nonpositive SM
+mass, h4tv the SM-to-H4 distance, max the maximum score, entropy is in nats and
+fallback marks no positive scores. Match on model, item, step and query type.
+Pair step-to-baseline changes on the same surviving items at each step. The
+controls separate some text and order effects at matched length. They cannot
+identify a pure causal effect of reasoning or length.
+
+### math500_locality
+
+This order intervention replays a fresh Qwen3-4B greedy rollout on the same
+stratified 100-question design as math500_live. Only trajectories still in
+the first thinking span after 2,048 consumed tokens are eligible. Item uses
+the same keyed pseudonym as the other MATH-500 tables. Arm 0 is the generated
+order. Arms 1 through 5 permute the earlier tokens while preserving the last
+1, 16, 64, 256 and 1,024 tokens respectively. Each uses the same random
+ordering restricted to its movable positions. Arm 6 permutes complete aligned
+128-token blocks and leaves the final block and blocks containing protected
+markers fixed. Arm 7 permutes the first 63 of the final 64 tokens only.
+All arms hold the last token, opening markers and any immediate single-token
+newline after those markers fixed. NL 0 is the natural final query and NL 1
+appends a common newline. Step, end and opened are 2048, 0 and 1 throughout.
+The diagnostic columns and units match math500_live.
+
+Pair arms within item and query type. Compare arm 0 with math500_live arm 0
+and arm 1 with math500_live arm 2 for replication. Check the eligible roster
+and diagnostics before treating runs as aligned. A numerical match does not
+prove that every decoded token was identical. Report independent reruns as
+separate cohorts if they disagree. Shuffling preserves vocabulary counts and
+alters coherence as well as order. This pilot conditions on reaching the cap
+and a single permutation per item. It does not measure answer correctness.
+
+### A matched dose assignment
+
+The table order_direction contains mean 12K derivatives for each of the
+two source folds, degrees 0, 2, 4, 6 and 8, and two readouts. Beta scales
+SM answer scores before the gradient is taken. These gradients are already
+in loss units. Each cell averages the same 32 source questions.
+The 24K LongHealth and external test labels are absent from the ranking.
+
+order_response uses the numeric columns of screen_joint. Tasks are 0 held-out
+LongHealth, 1 QuALITY, 2 LongBench v2 and 3 source calibration. Each external
+question appears in both selector folds. Arm 0 is SM and arm 1 uses the
+earlier bare-letter H4 selector. Arm 2 picks one head per layer minimizing
+the less favorable of two signed mean H4 derivatives. All remaining
+comparisons keep exactly those heads. Arm 3 chooses each head's order by
+the same criterion. Arms 4 and 5 take the identical multiset of orders,
+giving the highest orders to the lowest and highest S16 heads respectively.
+Arms 6, 7, 8 and 9 on the same heads apply cutoff, attention temperature
+.8, H0 and H8. Only question suffixes change. Beta here is the per-arm
+answer multiplier fitted on the same source labels for reporting calibrated
+loss. The two temperature fits are separate. The experiment is exploratory.
+
+### Reversing two degrees within each layer
+
+layer_swap shares the columns, cohorts, folds and output-temperature
+procedure of order_response. Arm 0 repeats SM. Arm 1 repeats arm 2 of
+order_response, a single H4 edit per layer. Arms 2 to 5 edit layers
+0, 2, ..., 26 only. Arms 6 to 9 edit layers 1, 3, ..., 27 only.
+In each active layer take the two best heads by the same H4 criterion
+as in arm 1. Rank the two heads by prefix S16, lower first. In each
+block of four arms the allocations for that pair in order are (8,0),
+(0,8), (4,4) and the lower cost of the first two assignments. Cost is
+the sum over those two heads of the worse of the two mean derivatives
+at the assigned degree, using order_direction. In a cost tie favor (8,0).
+Head selection and geometry ties favor the lower head index. A zero
+means H0, the rectified subtraction of one. A zero does not mean SM.
+
+Score each arm before averaging. For held questions average the two
+external folds where applicable, then average arms of the same type
+over even and odd layers. The primary contrast is the first minus the
+second assignment, averaged over the two schedules. Keep all outcomes
+paired within a target patient, article or document. No new human
+items were added. Treat the analysis as a conditional follow-up.
+
+### Matched temperatures after selecting the edit
+
+focused_swap uses 64 new test registries, numbers 800 through 863, at
+0.6B only. Follow the length, query and format codes of dose_swap. The
+28 local heads are the retrieval mask from retrieval_swap. Degree eight
+and temperature .67 are the two choices on the independent dose calibration
+inputs. The zero-based arms are sm, dense_sm, native_h8, h8, kl8, cutkl8,
+cut, t80, t70, t67, t60, t55, t50, t40 and h4. The two native-computation
+arms are sm and native_h8. All other arms including the primary comparator
+dense_sm use the same dense FP32 calculation on the 28 heads. Temperatures
+are in hundredths. The primary comparisons are h8 minus dense_sm, kl8,
+cutkl8 and t67 at each of the three contexts. Use the whole registry as a
+paired sampling unit. No new tuning uses this sample.
+
+focused_projection uses the definitions from thermal_projection with
+length included. Arms 4 and 5 fit temperatures to H8 using all visible keys
+or the positive ones. Each row averages 12096 query-head positions in one
+registry and one context. Summaries are measured at the current inputs
+of the respective projection trajectory.
+
+### Independent replication on one fixed retrieval condition
+
+repeat_swap uses 256 new 16K Key registries, numbers 900 through 1155,
+with eight questions and two paired worlds each. It shares the 28
+retrieval heads, task definition and dense FP32 scoring on those heads
+with the preceding 0.6B study. No parameters were fitted to these test
+registries. Use both-world success as the primary endpoint and resample
+the 256 registries together across conditions. The zero-based arms are
+dense_sm, h8, kl8, cutkl8, h4, kl4, cutkl4, t67. For each degree the kl
+arm uses its own per-row temperature projection. The cutkl arm restricts
+that projection to the same positive support. The primary comparisons
+subtract dense_sm, kl8 and cutkl8 respectively from h8.
+
+### Joint test of derivative-selected heads
+
+The direction_joint table uses the schema, source labels and test folds of
+screen_joint. Arm 0 repeats standard softmax and arm 1 edits one query
+head per layer, selecting the lowest signed mean derivative of bare-letter
+NLL on the 32 source items per fold. These masks are reconstructed from
+head_direction. No test outcomes enter the ranking. Both readouts come
+from the same forward pass. Separate output temperatures reuse the same
+calibration labels. Direct SM replay is required before comparison with
+full and random candidate screens. Coverage is 3,072 rows.
+
+### Held-out controlled binding task
+
+binding_swap has 64 synthetic registries, eight queried keys per registry,
+two lengths and two paired worlds per key. Each alternate world exchanges
+only the target word and the value of its paired key (queries 0 and 1, 2
+and 3, 4 and 5, 6 and 7). Position is zero-based. The original world is 0.
+The unchanged question contains no candidate list. Hit indicates a greedy
+top-1 full-vocabulary match, foil the exchanged alternative, nll the
+full-vocabulary loss of the correct word, gap its logit minus that of the
+alternative value. This foil differs from the nearby six-digit distractor key.
+
+Arm 0 is SM. Arms 1 to 7 intervene on the easy fifth and arms 8 to 14 on
+the hard fifth in order of cutoff, H0, H2, H4, H6, H8 and temperature .8.
+Arms 15 and 16 use the two LongHealth full candidate selectors, 17 and 18
+the high-TV shortlists, and 19 and 20 the local derivative selectors.
+Interventions apply only to the question suffix. Pair the worlds before
+averaging folds. The unit for resampling is the entire registry. No task
+labels enter the selectors. The registry is generated for this study and
+does not measure clinical reasoning or unconstrained multi-token recall.
+
+### Two independent value-swap follow-ups
+
+retrieval_swap and confirm_swap have the outcome schema of binding_swap.
+Registry ranges in generator order are 100 through 163 and 300 through
+363. The calibration range 64 through 71 uses only the original 4K
+world. The template and value vocabulary are shared. Each trial uses
+eight queries per registry and two context lengths. Keep each paired
+world together, then average repeated policies, then resample registries.
+All three panels intervene on the query only.
+
+retrieval_direction reports two statistics over 64 synthetic labels per
+model and head. Grad and absgrad are the mean and mean absolute directional
+derivative of full-vocabulary correct-word loss toward H4 at the unedited
+model. Each retrieval_swap policy selects one head per layer unless
+unmodified. Local takes the lowest mean, opposite the highest mean, magnitude
+the largest mean absolute derivative. Hard and easy use the lowest and
+highest LongHealth calibration S16 in each layer. Grad_min uses two
+LongHealth folds. Kernel-only names edit the local mask. Unspecified
+kernels are H4. Arm indices start at zero in this order:
+sm, local, random0, random1, random2, random3, grad_min0, grad_min1,
+cut, t80, opposite, magnitude, hard, easy, h0, h2, h6, h8, t67, t90.
+
+confirm_swap uses existing global LongHealth hard and easy masks.
+Layer_easy and the four random masks match the global hard count in
+each layer, allowing overlap. The same masks serve both orders.
+The zero-based order is sm, hard_h4, hard_h8, hard_cut, hard_t90, hard_t80,
+hard_t67, hard_h0, hard_h2, hard_h6, hard_h12, hard_h16, easy_h4,
+layer_easy_h4, random0_h4, random1_h4, random2_h4, random3_h4, layer_easy_h8,
+random0_h8, random1_h8, random2_h8, random3_h8, easy_h8.
+Temperature labels t67, t80 and t90 denote 0.67, 0.80 and 0.90.
+
+### Shape versus attention temperature
+
+thermal_swap uses 64 independent registries, IDs 500 through 563. Format 0
+is the original Key instruction. Format 1 changes instructions, row wording
+and questions to a Box description. All keys, value positions, answers and
+query lengths are matched. All edits apply to the original 90 hard heads.
+The zero-based arms are sm, dense_sm, h4, h8, kl4, kl8, cutkl4, cutkl8,
+t80, t67, t50, t40, t33, t25, native_h4, native_h8, cut. The native arms
+and sm use the original mixed precision implementation. The remaining arms
+recompute the selected heads with common FP32 scores and value reduction.
+The primary unmodified comparator is dense_sm. The six temperatures are
+0.80, 0.67, 0.50, 0.40, 0.33 and 0.25.
+
+thermal_projection contains one registry mean for each model, format and
+projected arm. On each current query-head row, minimize KL from H4 or H8
+to a temperature softmax, optionally on positive keys only. Bisection
+uses inverse temperatures in [0,32]. Empty positive support gives the
+uniform distribution on valid keys. Rows is the number of averaged rows
+over eight queries, two matched worlds, all visible suffix positions and
+90 heads. Beta is mean inverse temperature. TV compares the gate with the
+projection, sm_tv with ordinary attention, both on the same current scores.
+KL is in nats. Moment is the absolute mismatch between expected scores.
+Fallback and cap count fractions of rows with no positive key and inverse
+temperature above 31.999. These are conditional diagnostics on each arm's
+own forward path. The mean inverse temperature is not a shared temperature.
+
+### Strength after objective-specific head selection
+
+dose_swap uses the same local mask and random masks as retrieval_swap.
+The two checkpoints freeze their 28 selected heads throughout. Registries
+72 through 87 are calibration, Key 4096 only. Registries 600 through 663
+are test, Key at lengths 4096 and 16384, Box at 4096. Format 0 is Key and
+format 1 is Box. The first 16 calibration cluster keys in generator order
+are distinguished by their single context. Reconstruct a group key with
+binding_swap.code. The 30 zero-based arms in order are
+sm, cut, h0, h2, h4, h6, h8, h12, h16, t97, t93, t90, t85, t80, t67, t50,
+m0625, m125, m25, m50, m75, m875, r0h4, r1h4, r2h4, r3h4, r0t90, r1t90,
+r2t90, r3t90. Each t is an attention temperature in hundredths. Each m
+mixes H4 into the ordinary head outputs with weight .0625, .125, .25,
+.5, .75 or .875. An r prefix indicates one of the four random masks.
+Only the query is edited.
+
+Select within each family on the same 128 calibration query pairs, by
+both-world accuracy, then lower full-vocabulary NLL and then earlier
+candidate. Each family includes unmodified softmax first. The seven
+remaining candidates are the listed H degrees, the listed temperatures,
+or the six mixes followed by H4. Retain those selections across all
+three test contexts. Treat a registry as the resampling unit.
+
+### Frozen synthetic policies on reading candidates
+
+natural_transfer links to query_candidate by model, study, cluster and item.
+Study 1 contains 307 eligible LongHealth questions from 16 held patients at
+24,576 tokens. Study 2 contains 1,528 questions from 85 native QuALITY articles.
+Arms 0, 1 and 2 are SM, local H4 and local T90. Local selects one head in
+each layer by the smallest mean H4 derivative on the original 64 synthetic
+4K calibration queries, separately for each model. Arms 3 through 6 use
+the four fixed retrieval_swap random masks in order, with H4 for 0.6B and
+T90 for 1.7B. These are attention temperatures, without output calibration.
+
+The document uses SM throughout. Only the question and continuation suffix
+is edited. Each candidate is scored separately by its mean conditional log
+probability per token over the full vocabulary. Hit ranks these scores with
+the document. Noc_hit removes the entire prefix. Lift_hit ranks candidate-wise
+differences between these scores. Exact top ties receive reciprocal credit.
+Gold_nll and noc_gold_nll are the accepted candidate's negative mean log
+probability in nats per token with and without the document. Nll, noc_nll
+and lift_nll use a softmax over the respective ranking scores in nats.
+
+The designated arm is 1 for 0.6B and 2 for 1.7B. For each model and study,
+compare its hit with SM, the mean of four random hits and the other local
+arm. The fourth contrast subtracts the corresponding no-document effect
+against SM from the with-document effect. This interaction differs from
+lift_hit. Keep all 16 contrasts in one family and resample whole patients
+or articles jointly across arms and models. No option text, predictions,
+individual distractor scores, gold labels or unkeyed IDs are released.
+
+### Local derivative and finite step
+
+path_slope shares its first seven coordinates with the test part of
+dose_swap. Only the original world is used. None of the evaluated
+gradients enters head selection. Each number is the derivative of target
+NLL in nats at the unedited model, along a common infinitesimal movement
+toward H4 at the specified heads. Local uses the original 28 retrieval
+gradient choices, hard and easy the lowest and highest clinical S16 per
+layer, opposite the largest signed calibration gradient per layer.
+Uniform averages over all heads within each layer and then adds the
+layers, the expectation for selecting one head uniformly in each layer.
+The derivative uses the suffix-only attention backward approximation
+and the ordinary full-vocabulary output. Actual finite changes use the
+world-zero rows of dose_swap. A negative change favors the edit.
+
+### A finite-bank check on 8B
+
+word_swap is a fresh retrieval experiment on registries 700 through 763.
+Format 0 uses the original Key completion at 4096 or 16384 prefix tokens.
+Format 1 rephrases only the request at 16384 tokens, ending in Answer
+followed by a colon. Format 2 wraps the rephrased request in a chat
+template with thinking disabled and the same answer cue prefilled.
+Length and position always use the underlying Key table coordinates,
+before the optional wrapper. All formats keep the same next-token targets.
+
+Arms from zero are sm, hard_h4, hard_h8, hard_h16, layer_easy_h4,
+layer_easy_h8, hard_t67, hard_t50, hard_t40, hard_t33, hard_cut. Hard
+is the clinical 12K global hard group in confirm_swap. Layer_easy
+matches its layer counts. Temperatures are given in hundredths. Only
+the suffix is changed. No candidate list is shown. Hit is top-one over
+the entire output vocabulary. Bank_hit re-ranks the same scores among
+the 64 distinct words occurring as values in that table. In_bank records
+whether the unrestricted output belongs to that set. Hit equals bank_hit
+times in_bank. Nll and bank_nll are corresponding natural log losses.
+Subtracting bank_nll from nll gives the negative log mass of those 64
+words. Count both worlds as correct before averaging questions.
+
+### Direction of an isolated change
+
+The head_direction table contains calibration measurements for the two small
+post-trained checkpoints. On each fold, four distinct-option questions for
+each of eight source patients at 12K give 32 labels. These are the source
+folds of screen_joint. No test questions from the patient's other length
+participate in their own head selection. Each row describes one suffix head.
+The hit and nll columns repeat that question's bare-letter SM score. Grad
+is the first-order directional derivative of its loss at zero interpolation
+toward the H4 output of that head, summed over valid suffix positions. Norm
+is the Frobenius norm of this same change before output projection.
+The derivatives approximate the continuous forward pass at BF16 activations.
+The 24K single_head rows give separate, finite changes on the opposite fold.
+This exploratory screen estimates average effects of isolated edits. It
+does not measure joint interventions or wall-clock acceleration.
+
+### math500_windows
+
+This is a follow-up on the 4B MATH-500 pilot using only items still in the
+first thinking span after 2,048 generated tokens. The item keys and eight
+probe metrics are those of math500_live. The unmodified sequence has gap
+and rep both equal to -1. Each other sequence permutes one 63-position
+window, keeping the final token fixed. Gap counts the intervening generated
+tokens between the end of that window and the final generated token. It
+takes values 0, 64, 128, 256, 512, 1024, 1536 and 1920. Within a question
+the same permutation of 63 distinct indices is used for all eight gaps at
+each repeat (rep 0, 1 or 2). No index is mapped to itself. Repeated token
+values can reduce the actual number of changed identities, given in changed.
+
+NL 0 reads the final generated token. NL 1 adds a common newline after
+that token. Average permutations within an item before resampling questions.
+Windows contain different content, and edits to earlier positions can affect
+more downstream states. A gap effect measures sensitivity to these edits
+conditional on survival, without adjudicating correctness or retrieval.
+
+### policy_joint
+
+The 74,404 rows describe frozen Qwen3-1.7B query-only edits. Each policy
+selects one query head per layer, 28 in total. The document KV cache always
+uses ordinary softmax (SM). The question suffix uses the indicated kernel
+on the selected heads and SM elsewhere. The two readouts come from one
+forward pass with batches of up to ten questions.
+
+Task 0 is LongHealth at 24,576 prefix tokens. Cluster and item keys use
+the same keyed mapping as single_head and reading_lh. The 16 held patients
+are sorted by their cluster pseudonym. Fold identifies the group used for
+calibration. Fold 0 trains the selector on the first eight and evaluates
+on the other eight. Fold 1 reverses these roles. Each of the 320 items
+appears in only its out-of-fold evaluation. Duplicate marks repeated
+alternatives. Excluding duplicate = 1 leaves 314 questions. The scorer
+accepts all option labels matching the reference after normalization.
+
+Task 1 covers all 1,531 native QuALITY questions from 85 articles.
+Cluster and item keys match reading_qnative. Both LongHealth selection
+folds are evaluated on each QuALITY question. SM, easy, hard and random
+reuse identical results across folds. Average paired fold effects within
+each item before any resampling of articles. Never count the folds or
+letter readouts as independent questions.
+
+Arm 0 is SM. Arms 1 through 7 apply H4 to best8, best32, bestall, worst32,
+easy, hard and random respectively. Arms 8 through 10 use the best32 mask
+with cut, T80 and H0 respectively. The best rules minimize mean 12K
+single_head H4 NLL change within each layer on the first one, first four
+or all distinct-option questions per calibration patient in pseudonym order.
+Worst32 maximizes the same four-question statistic. Easy and hard respectively
+maximize and minimize calibration S16 within layer on the separate four-patient
+profile. Random uses a common seeded draw per layer. Joint effects are measured
+with all selected heads active together. The calibration effects alone do not
+determine joint behavior.
+
+Readout 0 uses bare letters. Readout 1 combines each bare and space-prefixed
+letter score with logaddexp. Hit uses the first maximum. NLL is the negative
+log probability of the accepted set under normalization over choices, in nats.
+Margin is the best accepted score minus the best rejected score. The keyed
+identifiers use the existing release key, task and document group, with a
+zero-based LongHealth ordinal or native question key added for the item.
+No answer, prediction, source identifier, prompt or per-choice score is included.
+
+### dual_probe
+
+Each of 64 distinct-option LongHealth questions has 448 isolated H4 edits
+and two paired answer readouts under frozen Qwen3-1.7B. The 12,288-token
+document cache uses SM. Each intervention changes one zero-based layer and
+query head while processing the question suffix. All subsequent layers use SM.
+Both readouts use the same hidden states. Readout 0 uses bare letter logits.
+Readout 1 combines each bare and space-prefixed pair with logaddexp. Two
+same-shape unchanged controls per layer must reproduce the same SM logits
+exactly within each readout.
+
+Keys are identical to single_head and reading_lh. Cluster uses the existing
+keyed LongHealth group. Item adds the zero-based question ordinal to that
+same keyed input. Fold is the calibration half, 0 for the first eight sorted
+cluster pseudonyms and 1 for the remaining eight. Each patient contributes
+the first four distinct-option questions in pseudonym order from the frozen
+best32 calibration subset. Every question in this table is a calibration
+item. The two folds should be tested on their respective opposite halves.
+
+SM hit is binary. SM NLL is the negative log probability assigned to the
+accepted set under normalization over answer letters, in nats. Dacc and
+dnll are the single-head H4 result minus the corresponding SM result. The
+NLLs and differences use FP32 storage after evaluation in FP64. Differences
+are calculated before storage rounding. The shorter four-question batch can
+change numerical results relative to single_head. The exporter compares
+both runs but does not infer the cause of discrepancies. No prediction,
+source identifier, question text, label or per-choice score is released.
+
+### dual_action
+
+This follow-up tests four ways of ranking single heads by their measured
+H4 response at 12K. Use dual_probe at the same fold, task-independent
+LongHealth calibration, and average NLL changes over the 32 questions
+separately by layer, head and readout. In each layer choose one head.
+Minimize either the bare loss change, the merged change, their mean, or
+the larger of the two mean changes. Ties favor the smaller head index.
+
+Each arm edits only the query suffix on the 1.7B checkpoint, holding the
+document cache at softmax. Arm 0 is SM. Arms 1, 2, 3 and 4 use the four
+rules above with H4. Arm 5 applies H4 to the same seeded random heads as
+in policy_joint. Arms 6 and 7 use the selection from arm 4 with cutoff
+and temperature 0.8. This design compares those controls on an H4-selected
+mask. It does not optimize each control's mask separately.
+
+Readout, duplicate, fold, cluster, item, hit, NLL and margin follow
+policy_joint. Task 0 is LongHealth 24K (320 questions, retain 314 after
+dropping duplicate options) on the patients opposite the calibration half.
+Tasks 1 and 2 are QuALITY (1,531 questions) and the supported LongBench v2
+subset (113 questions). For external tasks both selection folds evaluate
+the same items. Average within item before resampling document clusters.
+The selection strategy was developed after observing the single-readout
+results. The intervals condition on both masks and the fixed questions
+used for calibration. No additional held-out corpus was reserved.
+
+### output_calibration
+
+There are 33,048 rows for Qwen3-1.7B. Item and cluster keys match dual_action.
+Tasks 0, 1 and 2 are the same held LongHealth 24K, native QuALITY and supported
+LongBench v2 panels. Task 3 consists of the same 64 LongHealth 12K calibration
+items as dual_probe. Each fold uses four distinct-option questions on each of
+eight patients. All twenty questions per patient are processed in batches of
+ten before retaining the four source items. Task 0 always tests on patients
+opposite the training half. For tasks 1 and 2 average paired effects over both
+folds within each item. Use duplicate = 0 for analysis. Task 3 is in-sample.
+
+Arm 0 uses SM, 1 uses max32 H4 and 2 uses max32 T80, corresponding to arms
+0, 4 and 7 in dual_action. Each edit affects only the question suffix on the
+same selected heads. Readout 0 uses bare answer letters, 1 combines bare and
+space-prefixed letter logits by logaddexp and 2 uses only space-prefixed letters.
+The latter readout was excluded from the head selection criteria. Its scores
+also enter the merged readout, so these measurements are dependent.
+
+Each of the 18 fold by arm by readout cells fits one positive inverse answer
+temperature beta on its own 32 task 3 examples. This minimizes mean candidate
+NLL over [0.125, 4] by bisection of the FP64 derivative. For readout 1 the
+logits are merged before scaling. Beta is applied only to the final answer
+scores. It cannot change the first-maximum prediction. This differs from T80
+inside attention. Hit is the original binary correctness. NLL, confidence and
+Brier are unscaled. TNLL, tconfidence and tbrier use the fitted beta. NLL
+uses natural logs of total accepted probability. Confidence is the maximum
+candidate probability. Brier sums squared deviations over all candidates,
+using a one-hot target for eligible questions and a uniform target over
+accepted labels on excluded multiple-answer rows.
+
+Derivative is the single-question derivative of NLL at the fitted beta.
+Within each training cell its mean must be near zero at an interior optimum,
+nonnegative at the lower bound or nonpositive at the upper bound. The calibration
+and head selection stages reuse the same source questions. Any comparisons are
+conditional on these questions and fitted policies. No candidate logits,
+predicted letters, answer keys, prompts or source identifiers are disclosed.
+
+### Crossed reading adapters
+
+reader_cross contains 817,600 rows for four Qwen3 checkpoints, ten training
+states, five inference policies and two letter readouts. Task 0 is LongHealth
+at 24,576 prefix tokens (400 questions), 1 is native QuALITY (1,531) and 2 is
+the supported LongBench v2 subset (113 questions from 112 documents).
+Cluster and item pseudonyms match
+reading_lora. Map task 0, 1, 2 here to study 1, 0, 2 there before joining.
+
+Train 0 is frozen (seed 0 only), 1 is softmax LoRA, 2 is easy H4 LoRA and
+3 is hard H4 LoRA. Each trained variant uses the same ordered 1,024 RACE-high
+examples and pairwise identical initial parameters at each seed, 0 through 2.
+Infer 0 is softmax throughout. Infer 1 and 2 apply H4 on easy or hard heads
+only while processing the question suffix. Infer 3 and 4 apply the respective
+edit to both document and suffix. Readout 0 uses bare answer letters and 1
+combines the bare and space-prefixed logits by logaddexp on the same forward
+pass. Hit is binary with first-maximum tie breaking. NLL is candidate-normalized
+negative log probability of the accepted set in nats. Margin is the best accepted
+score minus the best rejected score. Both continuous scores use six decimal places
+in the experiment records. No choice identities, adapter hashes or text appear.
+
+Keep cal = 0 and duplicate = 0 for analysis. This excludes patients used for
+head selection and questions with repeated options, leaving 314 LongHealth
+questions from 16 target patients and all questions on the other tasks.
+Distractor records can recur across target patients. Pair within
+item and seed. Share the single frozen baseline across seeds, average paired
+effects over the three seeds and resample whole patient or article clusters.
+The two readouts are paired measurements. Intervals conditional on these seeds
+and training examples do not quantify training-set or initialization uncertainty.
+
+### Four candidates per layer on LongHealth
+
+In screen_joint each of 0.6B and 1.7B uses 64 source observations (task 3, 12K)
+and 320 evaluation observations (task 0, 24K). The source questions are the first
+four distinct-option items per patient in ascending anonymous item order. Keep
+task 0 with duplicate = 0 for the 314-question comparison. Fold 0 uses labels
+from the first eight sorted cluster keys, fold 1 from the other eight. Test
+patients always use the opposite fold. Earlier patient material can recur as
+distractors. Both answer rules use the same forward pass, with 0 for bare letters
+and 1 for the two spellings merged by logaddexp. All choices are scored at the
+question boundary.
+
+Arm 0 is unmodified. Arm 1 admits all 16 heads per layer to the calibration
+screen. Arms 2 to 5 admit respectively the four smallest sim16, largest sim16,
+largest h4tv or largest psim8 values per layer. The rankings use split 1 of
+head_profile. Arms 6 to 13 admit four heads uniformly without replacement within
+each layer, using the same eight draws for both folds and sizes. The generator is
+NumPy default_rng(190731), sampling four of 16 without replacement in draw then
+layer order. Each candidate pool supplies the single head in each layer with
+least mean bare-letter dnll on that fold's 32 labeled questions in single_head
+at 12K. Ties use the first head. We edit the 28 selected heads together with H4
+on the suffix only. SM is used throughout the document.
+
+Hit is binary correctness, nll the raw choice loss, tnll the score after
+multiplying the answer logits by beta. The positive multiplier is fitted
+separately on each model by fold, arm and readout combination over its own
+32 source questions to minimize mean NLL on [0.125, 4]. It preserves the winning
+answer. Average arms 6 through 13 within an item before patient resampling.
+These estimates are conditional on the masks and fitted temperatures. The
+screen was chosen after inspecting isolated effects on the same patients.
+
 ### File inventory
 
 All files use the schema for their table. Compressed bytes are covered by the accompanying SHA-256 manifest. Counts below include repeated experimental conditions.
@@ -229,7 +802,15 @@ All files use the schema for their table. Compressed bytes are covered by the ac
 |Table|Rows|Models|
 |:--|--:|:--|
 |angle_response|24,000|0.6B, 1.7B, 4B, 8B, 14B|
+|binding_swap|86,016|0.6B, 1.7B|
+|confirm_swap|196,608|0.6B, 1.7B, 4B, 8B|
+|direction_joint|3,072|0.6B, 1.7B|
+|dose_swap|199,680|0.6B, 1.7B|
+|dual_action|57,728|1.7B|
+|dual_probe|57,344|1.7B|
 |evidence|8,960|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
+|focused_projection|384|0.6B|
+|focused_swap|46,080|0.6B|
 |gain_response|60,000|0.6B, 1.7B, 4B, 8B, 14B|
 |geometry_probe|960|0.6B, 1.7B, 4B, 8B, 14B|
 |graph_probe|15,600|0.6B, 1.7B, 4B, 8B, 14B|
@@ -238,15 +819,29 @@ All files use the schema for their table. Compressed bytes are covered by the ac
 |gsm8k_greedy|2,638|0.6B, 1.7B|
 |gsm8k_sampled|2,638|0.6B, 1.7B|
 |gsm8k_think|1,024|0.6B, 1.7B, 4B, 8B|
+|hard_native|246,600|0.6B, 1.7B, 4B, 8B, 14B|
+|head_direction|57,344|0.6B, 1.7B|
 |head_profile|150,656|0.6B, 1.7B, 4B, 8B, 14B, 32B, 0.6B-Base, 1.7B-Base, 4B-Base, 8B-Base, 14B-Base|
+|layer_swap|146,880|0.6B, 1.7B|
 |lbv2_probe|791|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
 |math500_generate|37,500|0.6B, 1.7B, 4B, 8B, 14B|
+|math500_live|3,410|4B|
+|math500_locality|880|4B|
 |math500_probe|3,000|0.6B, 1.7B, 4B, 8B, 14B, 32B|
+|math500_windows|2,750|4B|
+|natural_transfer|25,690|0.6B, 1.7B|
 |nolabel|70,875|0.6B, 1.7B, 4B, 8B, 14B|
+|order_direction|17,920|0.6B, 1.7B|
+|order_pilot|35,200|8B, 14B|
+|order_response|146,880|0.6B, 1.7B|
+|output_calibration|33,048|1.7B|
+|path_slope|3,072|0.6B, 1.7B|
+|policy_joint|74,404|1.7B|
 |prompt_cross|115,200|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
 |qnative_probe|10,717|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
 |query_candidate|38,240|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
 |query_factor|153,520|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
+|reader_cross|817,600|0.6B, 1.7B, 0.6B-Base, 1.7B-Base|
 |reading_depth|280,800|0.6B, 1.7B, 4B, 8B, 14B|
 |reading_key|129,600|0.6B, 1.7B, 4B, 8B, 14B, 1.7B-Base|
 |reading_lbv2|37,855|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
@@ -257,5 +852,12 @@ All files use the schema for their table. Compressed bytes are covered by the ac
 |reading_quality|38,880|0.6B, 1.7B, 4B, 8B, 14B, 1.7B-Base|
 |reading_race|51,840|0.6B, 1.7B, 4B, 8B, 14B, 1.7B-Base|
 |readout_factor|156,432|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
+|repeat_swap|32,768|0.6B|
+|retrieval_direction|896|0.6B, 1.7B|
+|retrieval_swap|81,920|0.6B, 1.7B|
 |rotation|762,776|0.6B, 1.7B, 4B, 8B, 14B, 0.6B-Base, 1.7B-Base|
+|screen_joint|21,504|0.6B, 1.7B|
 |single_head|573,440|0.6B, 1.7B|
+|thermal_projection|1,024|0.6B, 1.7B|
+|thermal_swap|69,632|0.6B, 1.7B|
+|word_swap|45,056|8B|
