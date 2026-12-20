@@ -1,0 +1,46 @@
+# LongHealth 24K · Full attention interventions
+
+Paired numerical outcomes on the 24,576-token document-prefix condition, Qwen3 dense models. This is a separate release from the main branch. The source benchmark is [LongHealth](https://github.com/kbressem/LongHealth). Only the files under **Included measurements** below have been published in this revision.
+
+All attention interventions here run throughout the clinical prefix and question. The generation pilot also changes the token-by-token decoder. The main experiment scores choices directly and has no generative reasoning phase. No model files, inputs, outputs, token sequences, individual answers or links to case identifiers are included. Cluster and item identifiers are independent random 80-bit codes. They pair conditions within files. Only the three full-stage tables share identifiers with each other. NLL uses natural logarithms.
+
+## Full-stage panel
+
+The 20 target records have 20 questions each. Seven questions have repeated answer strings and are excluded, leaving 79 calibration questions from four target records (cal = 1) and 314 evaluation questions from 16 other target records (cal = 0). Documents may recur as distractors. The split separates target records and does not imply completely independent text. Models without the Base suffix are post-trained. The projected readout uses FP32 output weights for the individual A–E letters on BF16 hidden states. A change is relative to the Softmax prediction on the same question. Margin is the logit for the correct option minus the largest competing option logit.
+
+The single unmodified condition uses heads = 0, arm = 0. For all other conditions, heads = 1 means all heads, 2 means the easiest fifth to approximate, and 3 means the hardest fifth. The ranking uses fixed order-16 similarity on the 12K calibration set from the [earlier measurements](https://github.com/song44444/softmax-/tree/8487874413fc05a9bd32415e1a097bb5a590c111/metrics). Masks remain fixed across arms. Unselected heads stay at Softmax.
+
+Let z be the native scaled attention score before centering. Each row of eligible keys is normalized after the specified change. The fallback for empty support is uniform over the allowed keys.
+
+| Arm | Unnormalized contribution |
+|---:|---|
+| 1 | exp(z) for z > 0 and zero elsewhere |
+| 2 | positive part of exp(z) − 1 |
+| 3–6 | positive part of exp(z) minus its Taylor sum at zero through orders 2, 4, 6 and 8, respectively |
+| 7 | exp(z / 0.8) |
+| 8 | exp(z) times the positive part of 1 − exp(−0.14839664 z) |
+| 9 | exp(z) for z > 0 and exp(−2) elsewhere |
+| 10 | exp(z) for z > −2 and zero elsewhere |
+| 11 | exp(max(z, −2)) |
+| 12 | positive part of exp(z) − exp(−2) |
+| 13 | exp(max(z, 0)) |
+
+The three equally sized search menus cross each of the three masks with four arms. The Taylor menu uses 3–6, the simple menu uses 1, 2, 7, 8, and the negative-score menu uses 9–12. For each model and menu maximize calibration accuracy, then minimize mean calibration NLL rounded to six places, then use ascending heads and arm. Report evaluation scores only after selection. A fixed all-head comparison is separate. Reusing this test panel makes these exploratory comparisons.
+
+## Legacy reproduction and crossover
+
+Both tables use 1.7B-Base with all heads modified. Readout 0 combines the probability of each bare letter and its leading-space form. Readout 1 uses bare letters. The legacy output head computes the full vocabulary in BF16. The flags legacy_cal and main_cal refer to different historical calibration sets. They are disjoint. Duplicate indicates repeated option text. These checks retain the original target for exact comparability.
+
+* legacy_recheck uses the first ten questions per case. Arms 0–6 are Softmax, positive-only, H0, H2, H4, H6 and H8. Changed indicates a different prediction from Softmax. Readout_changed compares the two readouts.
+* cross_recheck uses all 20 questions per case. Last flags the second ten. Prefix, template and readout each use 0 for the historical version and 1 for its replacement. Prefix 0 uses the historical mixed records. Prefix 1 puts the full target at the end. Template changes the question and instructions. Arms 0 and 1 are Softmax and H4. Valid_hit accepts equivalent duplicate answers. Sorted_hit and fp32_hit audit the fully updated cell with all 20 questions sorted by length and with the alternative FP32 letter projection. They use −1 outside that cell. This factorial separates template, context and scoring effects for matched items. It is distinct from the main evaluation.
+
+## Short thinking pilot
+
+Only post-trained Qwen3-1.7B. Two nonduplicate questions were sampled per held-out target record, one from each half, using seed 20261220. Greedy decoding uses the native chat template. Thinking off uses its empty reasoning block. Thinking on uses an explicit opening tag, at most 128 reasoning tokens and a standardized closing tag at the first natural closure, EOS or cap. The final budget is 16 tokens including any optional answer cue and EOS. Capped and eos_early separately mark forced stops. No reasoning text is saved.
+
+Arms 0–5 are Softmax, all H4, all positive-only, all H0, easy-fifth H4 and hard-fifth H4. Strict scoring requires exactly one stripped capital letter followed by EOS within budget. Choice measures the top bare letter at the answer boundary even when text is not in this format. Merged pools the two allowed letter spellings. Mass_nats is the negative log of their total full-vocabulary mass. The additional cue diagnostic forces the same assistant prefix “Answer:” in both conditions on a copy of the same state, using the remaining final budget. This is a prompt-format sensitivity check added after the initial Softmax results. These exploratory scores are separate from direct main-panel readouts.
+
+## Included measurements
+
+* [cross_recheck](metrics/cross_recheck.csv.gz) contains 6,400 rows.
+* [legacy_recheck](metrics/legacy_recheck.csv.gz) contains 2,800 rows.
