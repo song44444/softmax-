@@ -2,7 +2,7 @@
 
 Paired numerical outcomes on the 24,576-token document-prefix condition, Qwen3 dense models. This is a separate release from the main branch. The source benchmark is [LongHealth](https://github.com/kbressem/LongHealth). Only the files under **Included measurements** below have been published in this revision.
 
-All attention interventions here run throughout the clinical prefix and question. The generation pilot also changes the token-by-token decoder. The main experiment scores choices directly and has no generative reasoning phase. No model files, inputs, outputs, token sequences, individual answers or links to case identifiers are included. Cluster and item identifiers are independent random 80-bit codes. They pair conditions within files. The four full-stage tables and the two thinking tables use common random codes for paired comparisons on the same items. The legacy and crossover tables use separate random identifiers. NLL uses natural logarithms.
+The main full-stage interventions run throughout the clinical prefix and question. Matched switch tables isolate the two stages. The generation pilot separately tests the token-by-token decoder. The main experiment scores choices directly and has no generative reasoning phase. No model files, inputs, outputs, token sequences, individual answers or links to case identifiers are included. Cluster and item identifiers are independent random 80-bit codes. They pair conditions within files. The main, stage-switch, thinking and native audit tables share random codes for matched items. The legacy and both crossover tables each use separate random identifiers. NLL uses natural logarithms.
 
 ## Full-stage panel
 
@@ -42,9 +42,21 @@ Arms 0–5 are Softmax, all H4, all positive-only, all H0, easy-fifth H4 and har
 
 The decoder is a BF16 implementation and its generated trajectory is not expected to be bit-identical to a different execution path. A one-pair 24K check across six arms and three boundaries agreed on 36 of 36 top tokens and 36 of 36 A–E choices with a teacher-forced full pass. In a synthetic test repeating one token 128 times, two of the six arms exceeded the 0.25 full-vocabulary total variation tolerance after forced closure. For those two arms, repeating the same comparison with a varied sequence reduced the maximum distance from 0.478 and 0.525 to 0.020 and 0.016. At identical Q, K and V, the final attention decoder matched the full BF16 attention kernel exactly in these four checks. This does not make long generated scores precision independent. The separate native audit and replay columns expose that sensitivity.
 
+## Stage assignment
+
+Each switch table uses the same 314 held-out questions as its full counterpart. The codes for heads and arm are unchanged. The clinical prefix and each question are separately encoded. Stage 0 uses Softmax for both. Stage 1 edits only the question including answer readout (Q). Stage 2 edits only the clinical prefix and reuses its KV cache with ordinary Softmax on the question (P). Stage 3 edits both stages (F). Change is relative to stage 0 on the same question. Some SM and F passes were shared with the main grid, others re-evaluated. These contrasts are paired within checkpoint, not independent replication. For each row of accuracy estimates the interaction is F minus Q minus P plus SM.
+
+H4 was evaluated at all three head scopes. A fourth setting was included when selection among the 12 full-stage H candidates using the 79 calibration items yielded a distinct setting. Both versions of 0.6B and 1.7B also include all-head positive-only and H0. No procedure selects a stage using the evaluation labels. This additional experiment was requested after inspecting preliminary full-stage scores. It is exploratory.
+
+The phase_cross table reruns the 1.7B-Base protocol comparison within one GPU family. It includes all eight combinations of prefix, template and output readout from cross_recheck with stages 0–3 defined above, always using all-head H4 where enabled. Each target record has two blocks of ten questions. The first block recreates the 200 historical items, including repeated options for comparability. Labels use the original historical answer throughout. All four stages in one cell are compared within this run. These rows cannot be joined directly to the main or prior crossover tables.
+
+The separate decode_switch table uses post-trained 1.7B on the same 32-item chat sample with the same reasoning and final budgets. It reruns all paired conditions on a single GPU family. Arm 0 is unmodified Softmax. Pairs 1/2, 3/4 and 5/6 respectively apply H4 to all, easy and hard heads. Odd arms apply the intervention throughout. Even arms switch to Softmax immediately after the full input prompt, including the question and chat template. The first generated token is always read from the final prefill logits. The cache is kept, and the switch affects subsequent updates including any standardized close or answer cue. With thinking disabled, unprompted first-letter scores must therefore agree within each pair. The other columns use the same definitions as the short thinking pilot.
+
 ## Included measurements
 
 * [cross_recheck](metrics/cross_recheck.csv.gz) contains 6,400 rows.
+* [full_eight](metrics/full_eight.csv.gz) contains 31,440 rows.
 * [legacy_recheck](metrics/legacy_recheck.csv.gz) contains 2,800 rows.
 * [native_check](metrics/native_check.csv.gz) contains 64 rows.
+* [switch_eight](metrics/switch_eight.csv.gz) contains 7,222 rows.
 * [think_formats](metrics/think_formats.csv.gz) contains 384 rows.
