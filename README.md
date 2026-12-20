@@ -1,6 +1,6 @@
-# LongHealth 24K · Full attention interventions
+# LongHealth · Full and stage-specific attention interventions
 
-Paired numerical outcomes on the 24,576-token document-prefix condition, Qwen3 dense models. This is a separate release from the main branch. The source benchmark is [LongHealth](https://github.com/kbressem/LongHealth). Only the files under **Included measurements** below have been published in this revision.
+Paired numerical outcomes on the 24,576-token document-prefix condition and a matched length extension using Qwen3 dense models. This is a separate release from the main branch. The source benchmark is [LongHealth](https://github.com/kbressem/LongHealth). Only the files under **Included measurements** below have been published in this revision.
 
 The main full-stage interventions run throughout the clinical prefix and question. Matched switch tables isolate the two stages. The generation pilot separately tests the token-by-token decoder. The main experiment scores choices directly and has no generative reasoning phase. No model files, inputs, outputs, token sequences, individual answers or links to case identifiers are included. Cluster and item identifiers are independent random 80-bit codes. They pair conditions within files. The main, stage-switch, thinking and native audit tables share random codes for matched items. The legacy and both crossover tables each use separate random identifiers. NLL uses natural logarithms.
 
@@ -52,11 +52,26 @@ The phase_cross table reruns the 1.7B-Base protocol comparison within one GPU fa
 
 The separate decode_switch table uses post-trained 1.7B on the same 32-item chat sample with the same reasoning and final budgets. It reruns all paired conditions on a single GPU family. Arm 0 is unmodified Softmax. Pairs 1/2, 3/4 and 5/6 respectively apply H4 to all, easy and hard heads. Odd arms apply the intervention throughout. Even arms switch to Softmax immediately after the full input prompt, including the question and chat template. The first generated token is always read from the final prefill logits. The cache is kept, and the switch affects subsequent updates including any standardized close or answer cue. With thinking disabled, unprompted first-letter scores must therefore agree within each pair. The other columns use the same definitions as the short thinking pilot.
 
+## Additional four-model length panel
+
+The length_switch table adds the same four stage assignments at document lengths 4096, 12288, 16384 and 30000. Use the matching rows of switch_small for 24576. Base and post-trained versions of 0.6B and 1.7B were rerun with arms 1, 2 and 4 on all heads, plus unmodified Softmax. The additional lengths use the same 314 evaluation items. Suffix tokens, target answers, choice sets, question identities, target cluster and duplicate flags were checked across lengths. Only new numerical outcomes are in length_switch. No identifiers refer to outside sources.
+
+The length comparison was added after inspecting the stage pattern at 24K. It is exploratory. The 4K crop can remove evidence, from the nominal 12K window onward the target record remains intact at the end, and preceding space can contain other records. A full target can exceed the nominal budget. Length is not an isolated causal variable.
+
+## Numerical interpretation
+
+A matching change flag concerns the selected option, while a change in hit concerns only correctness. All stage tables use the same per-item SM reference within their own runs. Shared clinical-prefix caches are reused only across identical prefill conditions. The historical crossover and the later four-stage crossover use different batches of measurements on different hardware. The former thinking pilot and the decode-switch panel likewise have separate within-run controls. They must not be pooled as additional questions or treated as independent samples.
+
 ## Included measurements
 
 * [cross_recheck](metrics/cross_recheck.csv.gz) contains 6,400 rows.
+* [decode_switch](metrics/decode_switch.csv.gz) contains 448 rows.
 * [full_eight](metrics/full_eight.csv.gz) contains 31,440 rows.
+* [full_small](metrics/full_small.csv.gz) contains 94,320 rows.
 * [legacy_recheck](metrics/legacy_recheck.csv.gz) contains 2,800 rows.
+* [length_switch](metrics/length_switch.csv.gz) contains 50,240 rows.
 * [native_check](metrics/native_check.csv.gz) contains 64 rows.
+* [phase_cross](metrics/phase_cross.csv.gz) contains 12,800 rows.
 * [switch_eight](metrics/switch_eight.csv.gz) contains 7,222 rows.
+* [switch_small](metrics/switch_small.csv.gz) contains 31,086 rows.
 * [think_formats](metrics/think_formats.csv.gz) contains 384 rows.
