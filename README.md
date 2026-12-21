@@ -38,3 +38,13 @@ Each row describes one question, intervention and template. Random cluster and i
 - token_prefix marks a standalone letter at the beginning of the extracted answer. tag_pair and empty_tag refer only to the tagged prompt. No raw strings, predicted classes or reference labels are published.
 
 For the 1,600 overlapping records, 0 sets of shared indicators differed, including 0 differences in verbatim correctness. Repetitions are not pooled.
+
+## Literal placeholder audit
+
+[Placeholder experiment](metrics/marker.csv.gz) uses the same 400 questions and two attention arms. The original mixed clinical prefix remains fixed. These post hoc tests isolate a base-model continuation failure. They do not measure the performance of the original trained Cartridges system.
+
+- Form 3 replays review form 2, using the official question text without a reasoning instruction, followed by two line breaks. Form 4 changes only the example string from `{YOUR_ANSWER}` to `{OPTION_TEXT}`. Form 5 ends the prompt immediately before the placeholder in that example. The initial opening tag and newline are therefore supplied in form 5. The model must supply the closing tag for its answer to be counted.
+- marker_a and marker_b are exact matches to those two literal placeholder strings after trimming outer whitespace. marker_piece detects either literal anywhere in the answer. tag_pair and empty_tag describe the first complete tagged response. Missing tags score zero. The nearest-string diagnostic can select an option even for a non-answer, so it must be read alongside the verbatim content and placeholder counts.
+- The version of the [reference evaluator](https://github.com/HazyResearch/cartridges/blob/ef34ba97a06049c34820506e2c283746284ae5f0/cartridges/data/longhealth/evals.py#L101-L131) used for comparison selects the first option if a complete tag pair is absent. These public records omit answer keys and the fallback rule's item-level credit.
+
+The 800 paired replay records showed 0 differences across the shared generation indicators.
