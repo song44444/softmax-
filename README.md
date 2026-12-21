@@ -18,3 +18,4 @@ Each row describes one question, intervention and template. Random cluster and i
 ## Files
 
 - [Primary run](metrics/main.csv.gz) contains 1,600 paired records from a single RTX 3090.
+- [Replay and controls](metrics/check.csv.gz) contains 9,200 records. Four RTX 3090 devices split patients. The extended question templates are restricted to the original 200 questions and arms 0 and 1.
