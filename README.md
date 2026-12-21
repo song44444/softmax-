@@ -19,3 +19,13 @@ Each row describes one question, intervention and template. Random cluster and i
 
 - [Primary run](metrics/main.csv.gz) contains 1,600 paired records from a single RTX 3090.
 - [Replay and controls](metrics/check.csv.gz) contains 9,200 records. Four RTX 3090 devices split patients. The extended question templates are restricted to the original 200 questions and arms 0 and 1.
+
+## Generating the full text of an option
+
+[Copy experiment](metrics/copy.csv.gz) contains 2,400 records from two methods and three prompts. The historical 24K prefix, 400 questions, patient groups and item identifiers match the three-token study. Free greedy decoding uses the full vocabulary and a cap of 160 new tokens. The longest candidate took 114 tokens. The task uses no explicit chain of thought.
+
+- Form 0 keeps the old question and the five labeled options. The prompt asks for the complete correct option on one line, omitting the label and explanation. Form 1 removes only the five labels. Scoring uses the first nonempty line up to a line break or EOS.
+- Form 2 is an adaptation of the Cartridges format with patient metadata, unlabeled options and a requested answer tag pair. The model must generate both tags. Scoring uses the first complete pair. The exact official question format is a separate experiment.
+- used counts generated tokens up to the delimiter or before EOS. ended records EOS before a delimiter. capped means no stop within 160 tokens. nonempty requires usable nonempty text. Capped and missing responses get zero for the content measures.
+- exact is a verbatim match to any option and correct is a verbatim match to the reference after trimming outer whitespace only. norm_any and norm_hit ignore case and collapse whitespace. near_hit uses the closest option by difflib SequenceMatcher on stripped lowercase strings, resolving ties to the first maximum. Empty and missing responses are incorrect. high_any additionally requires a unique maximum of at least 0.90 and high_hit requires correctness as well.
+- All inference used unmodified, frozen Qwen3-1.7B-Base weights. Arm 0 is ordinary attention. Arm 1 applies H4 from the first prefix token through all generated tokens. Reproduction of an option does not by itself establish that the patient evidence was retrieved.
